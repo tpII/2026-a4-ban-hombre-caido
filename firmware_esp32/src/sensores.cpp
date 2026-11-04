@@ -6,6 +6,7 @@
 #include <Adafruit_BMP085.h>
 
 #include <freertos/queue.h>
+#include <freertos/portmacro.h>
 #include "colas.h"
 
 // Sensores
@@ -14,7 +15,7 @@ static Adafruit_BMP085 bmp;
 static bool mpuOK = false;
 static bool bmpOK = false;
 
-// Pines I2C
+// Pines I2C independientes
 static constexpr int PIN_SDA_MPU = 21;
 static constexpr int PIN_SCL_MPU = 22;
 static constexpr int PIN_SDA_BMP = 25;
@@ -29,8 +30,37 @@ static constexpr float referenciaAcelX =  0.4051f;
 static constexpr float referenciaAcelY = -0.0946f;
 static constexpr float referenciaAcelZ =  0.6597f;
 
-// 50 Hz = una adquisicion cada 20 ms.
-static constexpr TickType_t PERIODO_SENSORES = pdMS_TO_TICKS(20);
+// Periodicidades independientes.
+static constexpr TickType_t PERIODO_MPU = pdMS_TO_TICKS(20);   // 50 Hz
+static constexpr TickType_t PERIODO_BMP = pdMS_TO_TICKS(100);  // 10 Hz
+
+// Ultima presion valida compartida entre las tareas.
+// La seccion critica protege la lectura/escritura de la variable.
+static portMUX_TYPE muxPresion = portMUX_INITIALIZER_UNLOCKED;
+static int32_t ultimaPresionPa = 0;
+static bool presionValida = false;
+
+static int32_t obtenerUltimaPresion() {
+    int32_t presion;
+
+    portENTER_CRITICAL(&muxPresion);
+    presion = presionValida ? ultimaPresionPa : 0;
+    portEXIT_CRITICAL(&muxPresion);
+
+    return presion;
+}
+
+static void actualizarPresion(int32_t nuevaPresion) {
+    // Una lectura no valida nunca reemplaza la ultima presion correcta.
+    if (nuevaPresion <= 0) {
+        return;
+    }
+
+    portENTER_CRITICAL(&muxPresion);
+    ultimaPresionPa = nuevaPresion;
+    presionValida = true;
+    portEXIT_CRITICAL(&muxPresion);
+}
 
 bool inicializarSensores() {
     Wire.begin(PIN_SDA_MPU, PIN_SCL_MPU);
@@ -47,16 +77,27 @@ bool inicializarSensores() {
         Serial.println("Error MPU6050.");
     }
 
-    // STANDARD reduce el tiempo de conversion y permite el ciclo de 20 ms.
+    // OSS STANDARD: la conversion del BMP180 queda desacoplada
+    // de la adquisicion inercial de 50 Hz.
     bmpOK = bmp.begin(BMP085_STANDARD, &Wire1);
 
     if (bmpOK) {
         Serial.println("BMP180 encontrado (modo STANDARD).");
+
+        // Obtener una primera presion valida antes de iniciar la captura.
+        // De esta manera, ninguna muestra inicial del MPU sale con presion cero.
+        actualizarPresion(bmp.readPressure());
+
+        if (obtenerUltimaPresion() > 0) {
+            Serial.println("Primera lectura de presion BMP180 valida.");
+        } else {
+            Serial.println("Advertencia: aun no se obtuvo una presion BMP180 valida.");
+        }
     } else {
         Serial.println("Error BMP180.");
     }
 
-    return mpuOK && bmpOK;
+    return mpuOK && bmpOK && obtenerUltimaPresion() > 0;
 }
 
 void tareaSensores(void *pvParameters) {
@@ -66,7 +107,7 @@ void tareaSensores(void *pvParameters) {
     TickType_t ultimaEjecucion = xTaskGetTickCount();
 
     for (;;) {
-        // Marca temporal de la adquisicion.
+        // Timestamp de referencia de esta adquisicion.
         datos.tiempoMs = millis();
 
         if (mpuOK) {
@@ -84,10 +125,9 @@ void tareaSensores(void *pvParameters) {
             datos.tempMPU = temp.temperature;
         }
 
-        if (bmpOK) {
-            datos.tempBMP = bmp.readTemperature();
-            datos.presion = bmp.readPressure();
-        }
+        // La tarea MPU no realiza ninguna conversion del BMP180.
+        // Solo copia la ultima presion valida, actualizada a 10 Hz.
+        datos.presion = obtenerUltimaPresion();
 
         // Encolar cada muestra sin bloquear la tarea de adquisicion.
         // Si el buffer esta lleno, descartar la mas antigua para conservar las recientes.
@@ -99,7 +139,26 @@ void tareaSensores(void *pvParameters) {
             }
         }
 
-        // Mantiene una periodicidad de 20 ms, compensando el tiempo de ejecucion.
-        vTaskDelayUntil(&ultimaEjecucion, PERIODO_SENSORES);
+        // Mantiene una periodicidad de 20 ms.
+        vTaskDelayUntil(&ultimaEjecucion, PERIODO_MPU);
+    }
+}
+
+void tareaBMP180(void *pvParameters) {
+    (void) pvParameters;
+
+    TickType_t ultimaEjecucion = xTaskGetTickCount();
+
+    for (;;) {
+        vTaskDelayUntil(&ultimaEjecucion, PERIODO_BMP);
+
+        if (!bmpOK) {
+            continue;
+        }
+
+        // Esta conversion puede tardar varios milisegundos, pero ocurre
+        // en esta tarea independiente y no bloquea la lectura del MPU6050.
+        const int32_t nuevaPresion = bmp.readPressure();
+        actualizarPresion(nuevaPresion);
     }
 }

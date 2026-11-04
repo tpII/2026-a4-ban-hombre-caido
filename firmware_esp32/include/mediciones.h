@@ -3,7 +3,7 @@
 
 #include <Arduino.h>
 
-// Datos adquiridos en una iteracion de la tarea de sensores.
+// Muestra inercial a 50 Hz, asociada a la ultima presion valida del BMP180 (10 Hz).
 struct Mediciones {
     uint32_t tiempoMs;
 
@@ -17,7 +17,7 @@ struct Mediciones {
 
     float tempMPU;
     float tempBMP;
-    int32_t presion;
+    int32_t presion; // Pa; se conserva entre actualizaciones del BMP180.
 };
 
 // Mensaje pendiente de publicacion MQTT.
