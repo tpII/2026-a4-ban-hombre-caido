@@ -61,6 +61,7 @@ void tareaComunicacion(void *pvParameters) {
     (void) pvParameters;
 
     MensajeMQTT mensaje;
+    ResultadoIA resultadoModelo; // Estructura para leer de la IA
 
     setup_wifi();
     setup_mqtt();
@@ -72,6 +73,7 @@ void tareaComunicacion(void *pvParameters) {
 
         client.loop();
 
+        // 1. Envío de telemetría de sensores (Tu código original)
         if (xQueueReceive(
                 colaPublicaciones,
                 &mensaje,
@@ -80,7 +82,28 @@ void tareaComunicacion(void *pvParameters) {
 
             if (client.connected()) {
                 client.publish("prueba/salida", mensaje.payload);
+            }
+        }
 
+        // 2. NUEVO: Envío de alertas de Inteligencia Artificial
+        if (xQueueReceive(
+                colaResultadosIA, 
+                &resultadoModelo, 
+                pdMS_TO_TICKS(10)
+            ) == pdTRUE) {
+            
+            if (client.connected()) {
+                char payloadAlerta[150];
+                
+                // Formateamos un mensaje JSON claro para el tópico de alertas
+                snprintf(payloadAlerta, sizeof(payloadAlerta), 
+                         "{\"alerta_caida\": %s, \"prob_caida\": %.2f, \"prob_normal\": %.2f}",
+                         resultadoModelo.caidaDetectada ? "true" : "false",
+                         resultadoModelo.probCaida, 
+                         resultadoModelo.probNoCaida);
+                         
+                // Publicamos en el NUEVO tópico "prueba/alerta"
+                client.publish("prueba/alerta", payloadAlerta);
             }
         }
     }
