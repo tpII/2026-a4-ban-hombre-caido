@@ -11,48 +11,23 @@ static constexpr TickType_t PERIODO_PUBLICACION = pdMS_TO_TICKS(20);
 
 void tareaPublicacion(void *pvParameters) {
     (void) pvParameters;
-
     Mediciones datos;
-    TickType_t ultimaPublicacion = xTaskGetTickCount();
 
     for (;;) {
-        vTaskDelayUntil(&ultimaPublicacion, PERIODO_PUBLICACION);
-
-        if (xQueueReceive(colaMediciones, &datos, 0) == pdTRUE) {
+        // Bloqueo infinito hasta que el productor (tareaSensores) envíe un dato
+        if (xQueueReceive(colaTelemetria, &datos, portMAX_DELAY) == pdTRUE) {
             MensajeMQTT mensaje;
 
-            // CSV: tiempo_ms,acc_x,acc_y,acc_z,gyro_x,gyro_y,gyro_z
-            snprintf(
-                mensaje.payload,
-                sizeof(mensaje.payload),
-                "%lu,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f",
-                (unsigned long) datos.tiempoMs,
-                datos.acelX,
-                datos.acelY,
-                datos.acelZ,
-                datos.giroX,
-                datos.giroY,
-                datos.giroZ
-            );
+            snprintf(mensaje.payload, sizeof(mensaje.payload), "%lu,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f",
+                (unsigned long) datos.tiempoMs, datos.acelX, datos.acelY, datos.acelZ,
+                datos.giroX, datos.giroY, datos.giroZ);
 
-            // Flujo de adquisicion por USB para registrar el dataset sin depender
-            // de Wi-Fi, broker MQTT ni latencia de red. Formato:
-            // DATA,tiempo_ms,acc_x,acc_y,acc_z,gyro_x,gyro_y,gyro_z,presion_pa
-            // La presion del BMP180 se transmite en Pa (Pascales).
             char lineaSerie[240];
-            snprintf(
-                lineaSerie,
-                sizeof(lineaSerie),
-                "DATA,%s,%ld",
-                mensaje.payload,
-                (long) datos.presion
-            );
-            Serial.println(lineaSerie);
+            snprintf(lineaSerie, sizeof(lineaSerie), "DATA,%s,%ld", mensaje.payload, (long) datos.presion);
+           // Serial.println(lineaSerie);
 
-            // MQTT se conserva como canal paralelo de telemetria.
-            if (xQueueSend(colaPublicaciones, &mensaje, 0) != pdTRUE) {
-                // La captura USB ya fue emitida; el descarte solo afecta MQTT.
-            }
+            // Enviar a cola MQTT (sin bloquear si está llena)
+            xQueueSend(colaPublicaciones, &mensaje, 0);
         }
     }
 }
@@ -73,7 +48,7 @@ void tareaComunicacion(void *pvParameters) {
 
         client.loop();
 
-        // 1. Envío de telemetría de sensores (Tu código original)
+        // 1. Envío de telemetría de sensores
         if (xQueueReceive(
                 colaPublicaciones,
                 &mensaje,
@@ -85,25 +60,17 @@ void tareaComunicacion(void *pvParameters) {
             }
         }
 
-        // 2. NUEVO: Envío de alertas de Inteligencia Artificial
+        //2. Envío de alertas de Inteligencia Artificial
         if (xQueueReceive(
                 colaResultadosIA, 
                 &resultadoModelo, 
                 pdMS_TO_TICKS(10)
             ) == pdTRUE) {
             
-            if (client.connected()) {
-                char payloadAlerta[150];
-                
-                // Formateamos un mensaje JSON claro para el tópico de alertas
-                snprintf(payloadAlerta, sizeof(payloadAlerta), 
-                         "{\"alerta_caida\": %s, \"prob_caida\": %.2f, \"prob_normal\": %.2f}",
-                         resultadoModelo.caidaDetectada ? "true" : "false",
-                         resultadoModelo.probCaida, 
-                         resultadoModelo.probNoCaida);
-                         
-                // Publicamos en el NUEVO tópico "prueba/alerta"
-                client.publish("prueba/alerta", payloadAlerta);
+            if (client.connected() && resultadoModelo.caidaDetectada == true) {
+                // Publicamos
+                client.publish("ban/dispositivo_01/alerta", "Caida");
+                Serial.println("¡Alerta MQTT enviada!");
             }
         }
     }
