@@ -2,8 +2,8 @@ import React, { useState, useEffect } from 'react';
 import mqtt from 'mqtt';
 import './App.css';
 
-const BROKER_WS = 'ws://broker.emqx.io:8083/mqtt';
-const TOPICO = 'prueba/salida';
+const BROKER_WS = 'ws://192.168.100.38:9001';
+const TOPICO = 'ban/dispositivo_01/alerta';
 
 function App() {
   const [alertaActiva, setAlertaActiva] = useState(false);
@@ -31,16 +31,9 @@ function App() {
       const payload = message.toString();
       console.log(`[ESP32 -> MQTT]:`, payload);
 
-      if (payload.includes('Caida') || payload.includes('ALERTA')) {
+      // solo activa la alerta si el ESP32 envía 'Caida'
+      if (payload.includes('Caida')) {
         setAlertaActiva(true);
-      }
-
-      const matchZ = payload.match(/Z:\s*([-\d.]+)/);
-      if (matchZ && matchZ[1]) {
-        const acelZ = parseFloat(matchZ[1]);
-        if (Math.abs(acelZ) > 20 || Math.abs(acelZ) < 2) {
-          setAlertaActiva(true);
-        }
       }
     });
 
@@ -73,7 +66,6 @@ function App() {
           <p>Avisos y estado del dispositivo</p>
         </div>
 
-        {/* Banner de alerta en su formato original */}
         {alertaActiva && (
           <div className="alert-banner">
             <h2>⚠️ Caída detectada</h2>
