@@ -14,7 +14,7 @@ void tareaInferencia(void *pvParameters) {
     Mediciones datos;
     
     for (;;) {
-        if (xQueueReceive(colaMediciones, &datos, portMAX_DELAY) == pdTRUE) {
+        if (xQueueReceive(colaParaIA, &datos, portMAX_DELAY) == pdTRUE) {
             
             if (ix_buffer + 7 <= EI_CLASSIFIER_DSP_INPUT_FRAME_SIZE) {
                 buffer_ia[ix_buffer++] = datos.acelX; 

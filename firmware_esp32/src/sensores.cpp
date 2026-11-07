@@ -129,19 +129,29 @@ void tareaSensores(void *pvParameters) {
         // Solo copia la ultima presion valida, actualizada a 10 Hz.
         datos.presion = obtenerUltimaPresion();
 
-        // Encolar cada muestra sin bloquear la tarea de adquisicion.
-        // Si el buffer esta lleno, descartar la mas antigua para conservar las recientes.
-        if (colaMediciones != nullptr) {
-            if (xQueueSend(colaMediciones, &datos, 0) != pdTRUE) {
+        datos.presion = obtenerUltimaPresion();
+
+        // 1. Encolar para Telemetría (Serial/MQTT)
+        if (colaTelemetria != nullptr) {
+            if (xQueueSend(colaTelemetria, &datos, 0) != pdTRUE) {
                 Mediciones muestraDescartada;
-                xQueueReceive(colaMediciones, &muestraDescartada, 0);
-                xQueueSend(colaMediciones, &datos, 0);
+                xQueueReceive(colaTelemetria, &muestraDescartada, 0);
+                xQueueSend(colaTelemetria, &datos, 0);
+            }
+        }
+
+        // 2. Encolar para Inteligencia Artificial
+        if (colaParaIA != nullptr) {
+            if (xQueueSend(colaParaIA, &datos, 0) != pdTRUE) {
+                Mediciones muestraDescartada;
+                xQueueReceive(colaParaIA, &muestraDescartada, 0);
+                xQueueSend(colaParaIA, &datos, 0);
             }
         }
 
         // Mantiene una periodicidad de 20 ms.
         vTaskDelayUntil(&ultimaEjecucion, PERIODO_MPU);
-    }
+}
 }
 
 void tareaBMP180(void *pvParameters) {

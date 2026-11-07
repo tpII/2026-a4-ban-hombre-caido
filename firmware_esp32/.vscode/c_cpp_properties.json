@@ -10,6 +10,7 @@
             "includePath": [
                 "c:/Users/Cristian/Documents/proyecto/2026-a4-ban-hombre-caido/firmware_esp32/include",
                 "c:/Users/Cristian/Documents/proyecto/2026-a4-ban-hombre-caido/firmware_esp32/src",
+                "c:/Users/Cristian/Documents/proyecto/2026-a4-ban-hombre-caido/firmware_esp32/lib/Detector_de_caidas_MPU_inferencing/src",
                 "C:/Users/Cristian/.platformio/packages/framework-arduinoespressif32/libraries/WiFi/src",
                 "c:/Users/Cristian/Documents/proyecto/2026-a4-ban-hombre-caido/firmware_esp32/.pio/libdeps/nodemcu-32s/Adafruit BMP085 Library",
                 "c:/Users/Cristian/Documents/proyecto/2026-a4-ban-hombre-caido/firmware_esp32/.pio/libdeps/nodemcu-32s/Adafruit MPU6050",
@@ -214,7 +215,6 @@
                 "C:/Users/Cristian/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32/dio_qspi/include",
                 "C:/Users/Cristian/.platformio/packages/framework-arduinoespressif32/cores/esp32",
                 "C:/Users/Cristian/.platformio/packages/framework-arduinoespressif32/variants/nodemcu-32s",
-                "c:/Users/Cristian/Documents/proyecto/2026-a4-ban-hombre-caido/firmware_esp32/lib/Detector_de_caidas_MPU_inferencing/src",
                 "c:/Users/Cristian/Documents/proyecto/2026-a4-ban-hombre-caido/firmware_esp32/.pio/libdeps/nodemcu-32s/Adafruit GFX Library",
                 "c:/Users/Cristian/Documents/proyecto/2026-a4-ban-hombre-caido/firmware_esp32/.pio/libdeps/nodemcu-32s/Adafruit SSD1306",
                 "C:/Users/Cristian/.platformio/packages/framework-arduinoespressif32/libraries/ArduinoOTA/src",
@@ -254,6 +254,7 @@
                 "path": [
                     "c:/Users/Cristian/Documents/proyecto/2026-a4-ban-hombre-caido/firmware_esp32/include",
                     "c:/Users/Cristian/Documents/proyecto/2026-a4-ban-hombre-caido/firmware_esp32/src",
+                    "c:/Users/Cristian/Documents/proyecto/2026-a4-ban-hombre-caido/firmware_esp32/lib/Detector_de_caidas_MPU_inferencing/src",
                     "C:/Users/Cristian/.platformio/packages/framework-arduinoespressif32/libraries/WiFi/src",
                     "c:/Users/Cristian/Documents/proyecto/2026-a4-ban-hombre-caido/firmware_esp32/.pio/libdeps/nodemcu-32s/Adafruit BMP085 Library",
                     "c:/Users/Cristian/Documents/proyecto/2026-a4-ban-hombre-caido/firmware_esp32/.pio/libdeps/nodemcu-32s/Adafruit MPU6050",
@@ -458,7 +459,6 @@
                     "C:/Users/Cristian/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32/dio_qspi/include",
                     "C:/Users/Cristian/.platformio/packages/framework-arduinoespressif32/cores/esp32",
                     "C:/Users/Cristian/.platformio/packages/framework-arduinoespressif32/variants/nodemcu-32s",
-                    "c:/Users/Cristian/Documents/proyecto/2026-a4-ban-hombre-caido/firmware_esp32/lib/Detector_de_caidas_MPU_inferencing/src",
                     "c:/Users/Cristian/Documents/proyecto/2026-a4-ban-hombre-caido/firmware_esp32/.pio/libdeps/nodemcu-32s/Adafruit GFX Library",
                     "c:/Users/Cristian/Documents/proyecto/2026-a4-ban-hombre-caido/firmware_esp32/.pio/libdeps/nodemcu-32s/Adafruit SSD1306",
                     "C:/Users/Cristian/.platformio/packages/framework-arduinoespressif32/libraries/ArduinoOTA/src",
