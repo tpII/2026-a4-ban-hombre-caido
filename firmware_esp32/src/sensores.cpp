@@ -1,6 +1,7 @@
 #include "sensores.h"
 
 #include <Wire.h>
+#include <math.h> // Añadido para la función pow()
 #include <Adafruit_MPU6050.h>
 #include <Adafruit_Sensor.h>
 #include <Adafruit_BMP085.h>
@@ -34,33 +35,41 @@ static constexpr float referenciaAcelZ =  0.6597f;
 static constexpr TickType_t PERIODO_MPU = pdMS_TO_TICKS(20);   // 50 Hz
 static constexpr TickType_t PERIODO_BMP = pdMS_TO_TICKS(100);  // 10 Hz
 
-// Ultima presion valida compartida entre las tareas.
-// La seccion critica protege la lectura/escritura de la variable.
+// ====================================================================
+// ZONA MODIFICADA: Conversión a metros relativos
+// ====================================================================
 static portMUX_TYPE muxPresion = portMUX_INITIALIZER_UNLOCKED;
-static int32_t ultimaPresionPa = 0;
+static float ultimaAlturaM = 0.0f;       // Ahora guarda metros (float)
+static int32_t presionReferencia = 0;    // Guarda la presión inicial
 static bool presionValida = false;
 
-static int32_t obtenerUltimaPresion() {
-    int32_t presion;
-
+static float obtenerUltimaPresion() {
+    float altura;
     portENTER_CRITICAL(&muxPresion);
-    presion = presionValida ? ultimaPresionPa : 0;
+    altura = presionValida ? ultimaAlturaM : 0.0f;
     portEXIT_CRITICAL(&muxPresion);
-
-    return presion;
+    return altura;
 }
 
 static void actualizarPresion(int32_t nuevaPresion) {
-    // Una lectura no valida nunca reemplaza la ultima presion correcta.
     if (nuevaPresion <= 0) {
         return;
     }
 
+    // 1. Guardar la primera lectura como nuestra presión basal (Nivel 0)
+    if (presionReferencia == 0) {
+        presionReferencia = nuevaPresion;
+    }
+
+    // 2. Convertir Pascales a Metros relativos usando la fórmula barométrica
+    float altura = 44330.0f * (1.0f - pow((float)nuevaPresion / (float)presionReferencia, 1.0f / 5.255f));
+
     portENTER_CRITICAL(&muxPresion);
-    ultimaPresionPa = nuevaPresion;
+    ultimaAlturaM = altura;
     presionValida = true;
     portEXIT_CRITICAL(&muxPresion);
 }
+// ====================================================================
 
 bool inicializarSensores() {
     Wire.begin(PIN_SDA_MPU, PIN_SCL_MPU);
@@ -88,7 +97,7 @@ bool inicializarSensores() {
         // De esta manera, ninguna muestra inicial del MPU sale con presion cero.
         actualizarPresion(bmp.readPressure());
 
-        if (obtenerUltimaPresion() > 0) {
+        if (presionReferencia > 0) {
             Serial.println("Primera lectura de presion BMP180 valida.");
         } else {
             Serial.println("Advertencia: aun no se obtuvo una presion BMP180 valida.");
@@ -97,7 +106,7 @@ bool inicializarSensores() {
         Serial.println("Error BMP180.");
     }
 
-    return mpuOK && bmpOK && obtenerUltimaPresion() > 0;
+    return mpuOK && bmpOK && presionReferencia > 0;
 }
 
 void tareaSensores(void *pvParameters) {
@@ -126,9 +135,7 @@ void tareaSensores(void *pvParameters) {
         }
 
         // La tarea MPU no realiza ninguna conversion del BMP180.
-        // Solo copia la ultima presion valida, actualizada a 10 Hz.
-        datos.presion = obtenerUltimaPresion();
-
+        // Solo copia la ultima altura relativa calculada (en metros).
         datos.presion = obtenerUltimaPresion();
 
         // 1. Encolar para Telemetría (Serial/MQTT)
@@ -151,7 +158,7 @@ void tareaSensores(void *pvParameters) {
 
         // Mantiene una periodicidad de 20 ms.
         vTaskDelayUntil(&ultimaEjecucion, PERIODO_MPU);
-}
+    }
 }
 
 void tareaBMP180(void *pvParameters) {

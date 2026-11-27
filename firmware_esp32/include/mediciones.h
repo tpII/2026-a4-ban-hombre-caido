@@ -17,7 +17,7 @@ struct Mediciones {
 
     float tempMPU;
     float tempBMP;
-    int32_t presion; // Pa; se conserva entre actualizaciones del BMP180.
+    float presion; // unidad en metros
 };
 
 // Mensaje pendiente de publicacion MQTT.
