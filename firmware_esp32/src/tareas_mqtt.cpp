@@ -23,8 +23,8 @@ void tareaPublicacion(void *pvParameters) {
                 datos.giroX, datos.giroY, datos.giroZ);
 
             char lineaSerie[240];
-            snprintf(lineaSerie, sizeof(lineaSerie), "DATA,%s,%ld", mensaje.payload, (long) datos.presion);
-           // Serial.println(lineaSerie);
+            snprintf(lineaSerie, sizeof(lineaSerie), "DATA,%s,%.3f", mensaje.payload, (double) datos.presion);
+            Serial.println(lineaSerie);
 
             // Enviar a cola MQTT (sin bloquear si está llena)
             xQueueSend(colaPublicaciones, &mensaje, 0);
@@ -60,7 +60,7 @@ void tareaComunicacion(void *pvParameters) {
             }
         }
 
-        //2. Envío de alertas de Inteligencia Artificial
+        // 2. Envío de alertas de Inteligencia Artificial
         if (xQueueReceive(
                 colaResultadosIA, 
                 &resultadoModelo, 

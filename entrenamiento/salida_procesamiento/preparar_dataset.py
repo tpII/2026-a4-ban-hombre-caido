@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Auditoria visual e recorte supervisionado de ensayos del proyecto Hombre Caído.
+Auditoria visual y recorte supervisado de ensayos del proyecto Hombre Caído.
 
 Primera ejecución:
-    python preparar_dataset.py --input dataset.zip
+    python preparar_dataset.py --input dataset
 
 Genera:
     salida_procesamiento/graficos_caida/*.png
@@ -17,7 +17,7 @@ Luego:
        fin_evento_s
    usando los gráficos como referencia. El pico sugerido es solo una ayuda.
 3) Ejecutar:
-    python preparar_dataset.py --input dataset.zip --export-events
+    python preparar_dataset.py --input dataset --export-events
 
 Esto exporta un CSV por evento revisado en:
     salida_procesamiento/eventos_caida/
@@ -29,7 +29,6 @@ Dependencias:
 from __future__ import annotations
 
 import argparse
-import io
 import re
 import zipfile
 from pathlib import Path
@@ -46,7 +45,7 @@ REQUIRED_COLUMNS = {
     "acc_x", "acc_y", "acc_z",
     "gyro_x", "gyro_y", "gyro_z",
 }
-OPTIONAL_COLUMNS = ["presion_pa", "presion_hpa"]
+OPTIONAL_COLUMNS = ["altura_relativa_m", "presion_pa", "presion_hpa"]
 
 
 def load_csv_files(input_path: Path):
@@ -81,6 +80,11 @@ def prepare_frame(df: pd.DataFrame, filename: str) -> pd.DataFrame:
                "gyro_x", "gyro_y", "gyro_z"]
     for col in numeric:
         data[col] = pd.to_numeric(data[col], errors="coerce")
+
+    for opt_col in OPTIONAL_COLUMNS:
+        if opt_col in data.columns:
+            data[opt_col] = pd.to_numeric(data[opt_col], errors="coerce")
+
     data = data.dropna(subset=numeric).sort_values("tiempo_relativo_s").reset_index(drop=True)
 
     data["acc_magnitud"] = np.sqrt(
@@ -104,7 +108,9 @@ def suggested_peak_time(data: pd.DataFrame) -> float:
 def make_plot(data: pd.DataFrame, filename: str, output_dir: Path,
               peak_s: float, start_s: float, end_s: float):
     t = data["tiempo_relativo_s"]
-    fig, axes = plt.subplots(3, 1, figsize=(13, 9), sharex=True)
+    has_height = "altura_relativa_m" in data.columns
+    nrows = 4 if has_height else 3
+    fig, axes = plt.subplots(nrows, 1, figsize=(13, 11 if has_height else 9), sharex=True)
     fig.suptitle(f"{filename} | Etiqueta: {data['etiqueta'].iloc[0]}", fontsize=13)
 
     axes[0].plot(t, data["acc_x"], label="Acc X", linewidth=0.8)
@@ -128,9 +134,17 @@ def make_plot(data: pd.DataFrame, filename: str, output_dir: Path,
     axes[2].plot(t, data["gyro_magnitud"], color="black",
                  alpha=0.8, label="|G|", linewidth=0.9)
     axes[2].set_ylabel("Giroscopio")
-    axes[2].set_xlabel("Tiempo relativo (s)")
     axes[2].legend(loc="upper right", ncol=4)
     axes[2].grid(True, alpha=0.25)
+
+    if has_height:
+        axes[3].plot(t, data["altura_relativa_m"], color="tab:purple",
+                     label="Altura relativa (m)", linewidth=1.0)
+        axes[3].set_ylabel("Altura (m)")
+        axes[3].legend(loc="upper right")
+        axes[3].grid(True, alpha=0.25)
+
+    axes[-1].set_xlabel("Tiempo relativo (s)")
 
     for ax in axes:
         ax.axvspan(start_s, end_s, color="tab:green", alpha=0.12)
@@ -233,7 +247,6 @@ def main():
         for _, row in new_review.iterrows():
             filename = str(row["archivo"])
             if filename not in frames:
-                # En modo exportación se vuelven a cargar todos los archivos más abajo.
                 continue
             try:
                 start = float(row["inicio_evento_s"])

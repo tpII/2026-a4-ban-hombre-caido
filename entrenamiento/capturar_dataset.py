@@ -54,8 +54,7 @@ CSV_FIELDS = [
     "gyro_x",
     "gyro_y",
     "gyro_z",
-    "presion_pa",
-    "presion_hpa",
+    "altura_relativa_m",
 ]
 
 
@@ -83,8 +82,7 @@ def parse_serial_line(raw_line: bytes) -> Optional[dict]:
             "gyro_x": values[3],
             "gyro_y": values[4],
             "gyro_z": values[5],
-            "presion_pa": int(round(values[6])),
-            "presion_hpa": round(values[6] / 100.0, 2),
+            "altura_relativa_m": round(values[6], 3),
         }
     except (ValueError, OverflowError):
         return None
