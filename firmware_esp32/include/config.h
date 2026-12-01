@@ -2,11 +2,11 @@
 #define CONFIG_H
 
 // === Credenciales WiFi ===
-#define WIFI_SSID "WISP_Fibra_100778"
-#define WIFI_PASS "94573281"
+#define WIFI_SSID "iPhone de julia"
+#define WIFI_PASS "diamiercoles15"
 
 // === Configuración MQTT ===
-#define MQTT_HOST "192.168.100.38"
+#define MQTT_HOST "172.20.10.4"
 #define MQTT_PORT 1883
 
 #endif

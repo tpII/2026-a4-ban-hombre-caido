@@ -2,16 +2,14 @@ import React, { useState, useEffect } from 'react';
 import mqtt from 'mqtt';
 import './App.css';
 
-const BROKER_WS = 'ws://192.168.100.38:9001';
+const BROKER_WS = 'ws://localhost:9001';
 const TOPICO = 'ban/dispositivo_01/alerta';
+const TOPICO_ACK = 'ban/dispositivo_01/ack';
+const DEBUG_LATENCY = false;
 
 function App() {
   const [alertaActiva, setAlertaActiva] = useState(false);
   const [estadoConexion, setEstadoConexion] = useState('Desconectado');
-  const [ultimosAvisos, setUltimosAvisos] = useState([
-    { hora: 'Hoy, 10:42', evento: 'Caída detectada', estado: 'Pendiente', tipo: 'badge-red' },
-    { hora: 'Ayer, 18:15', evento: 'Auxilio por botón', estado: 'Atendido', tipo: 'badge-green' }
-  ]);
 
   useEffect(() => {
     const client = mqtt.connect(BROKER_WS, {
@@ -28,12 +26,26 @@ function App() {
     });
 
     client.on('message', (topic, message) => {
+      const tRecepcion = performance.now();
       const payload = message.toString();
-      console.log(`[ESP32 -> MQTT]:`, payload);
+      if (DEBUG_LATENCY) {
+        console.log(`[ESP32 -> MQTT]:`, payload);
+      }
 
       // solo activa la alerta si el ESP32 envía 'Caida'
       if (payload.includes('Caida')) {
+        // Devolver ACK inmediato al broker para que el ESP32 calcule T_red
+        client.publish(TOPICO_ACK, 'OK');
+
         setAlertaActiva(true);
+
+        // Medir cuánto tarda React en renderizar la alerta en pantalla
+        if (DEBUG_LATENCY) {
+          requestAnimationFrame(() => {
+            const tRenderMs = performance.now() - tRecepcion;
+            console.log(`[LATENCIA REACT] Tiempo de renderizado alerta: ${tRenderMs.toFixed(2)} ms`);
+          });
+        }
       }
     });
 
@@ -55,9 +67,7 @@ function App() {
         <span style={{ fontSize: '0.85rem', fontWeight: 600, color: estadoConexion === 'Conectado' ? '#2f855a' : '#c53030' }}>
           ● {estadoConexion}
         </span>
-        <nav className="nav-links">
-          <button className="btn-nav" onClick={() => setAlertaActiva(true)}>Simular Caída</button>
-        </nav>
+        
       </header>
 
       <main className="main-content">
@@ -81,13 +91,6 @@ function App() {
         )}
 
         <div className="info-grid">
-          <div className="card">
-            <h3>Dispositivo</h3>
-            <div className="device-status">
-              <p><span style={{ color: '#48bb78' }}>●</span> Encendido</p>
-            </div>
-          </div>
-
           <div className="card contact-card">
             <h3>Contacto de aviso</h3>
             <div className="card-content">
@@ -98,19 +101,6 @@ function App() {
               </div>
             </div>
           </div>
-        </div>
-
-        <div className="history-section">
-          <h3>Últimos avisos</h3>
-          <ul className="history-list">
-            {ultimosAvisos.map((aviso, index) => (
-              <li key={index} className="history-item">
-                <span className="time">{aviso.hora}</span>
-                <span className="event">{aviso.evento}</span>
-                <span className={`badge ${aviso.tipo}`}>{aviso.estado}</span>
-              </li>
-            ))}
-          </ul>
         </div>
       </main>
     </div>

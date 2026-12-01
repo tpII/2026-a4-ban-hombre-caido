@@ -2,6 +2,10 @@
 #include "config.h"
 #include <WiFi.h>
 
+// Variables compartidas desde tarea_ia.cpp para medir T_com
+extern volatile unsigned long tInicioEnvioMqttMs;
+extern volatile bool esperandoAckLatencia;
+
 // Instanciación de los objetos de red
 WiFiClient espClient;
 PubSubClient client(espClient);
@@ -19,6 +23,15 @@ void setup_wifi() {
 }
 
 void mqtt_callback(char* topic, byte* payload, unsigned int length) {
+  if (esperandoAckLatencia && strcmp(topic, "ban/dispositivo_01/ack") == 0) {
+    unsigned long rttMs = millis() - tInicioEnvioMqttMs;
+    float tRedMs = rttMs / 2.0f;
+    esperandoAckLatencia = false;
+    //Serial.printf("[LATENCIA RED] RTT: %lu ms | T_red (1 sentido hacia React): %.2f ms\n",
+      //            rttMs, tRedMs);
+    return;
+  }
+
   Serial.print("Mensaje recibido en [");
   Serial.print(topic);
   Serial.print("]: ");
@@ -38,7 +51,8 @@ void reconnect_mqtt() {
     Serial.print("Intentando conexión MQTT...");
     if (client.connect("ESP32_Prueba")) {
       Serial.println("conectado");
-      client.subscribe("prueba/entrada"); 
+      client.subscribe("prueba/entrada");
+      client.subscribe("ban/dispositivo_01/ack");
     } else {
       Serial.print("falló, rc=");
       Serial.print(client.state());

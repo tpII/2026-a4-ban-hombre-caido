@@ -10,6 +10,10 @@
 #include <freertos/portmacro.h>
 #include "colas.h"
 
+// Variables compartidas para medición de latencia (inicio de impacto físico)
+volatile unsigned long tImpactoMs = 0;
+volatile bool impactoDetectado = false;
+
 // Sensores
 static Adafruit_MPU6050 mpu;
 static Adafruit_BMP085 bmp;
@@ -126,6 +130,16 @@ void tareaSensores(void *pvParameters) {
             datos.acelX = a.acceleration.x - referenciaAcelX;
             datos.acelY = a.acceleration.y - referenciaAcelY;
             datos.acelZ = a.acceleration.z - referenciaAcelZ;
+
+            // Detección del instante de impacto físico para medir T_adq
+            float magAcel = sqrtf(datos.acelX * datos.acelX +
+                                  datos.acelY * datos.acelY +
+                                  datos.acelZ * datos.acelZ);
+
+            if (magAcel > 20.0f && !impactoDetectado) {
+                tImpactoMs = datos.tiempoMs;
+                impactoDetectado = true;
+            }
 
             datos.giroX = g.gyro.x - offsetGiroX;
             datos.giroY = g.gyro.y - offsetGiroY;

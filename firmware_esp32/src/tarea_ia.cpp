@@ -7,6 +7,12 @@
 #include "tarea_buzzer.h" // NUEVO: Importar la librería del buzzer
 #include "Detector_de_caidas_MPU_inferencing.h"
 
+// Variables compartidas para medición de latencia
+extern volatile unsigned long tImpactoMs;
+extern volatile bool impactoDetectado;
+volatile unsigned long tInicioEnvioMqttMs = 0;
+volatile bool esperandoAckLatencia = false;
+
 float buffer_ia[EI_CLASSIFIER_DSP_INPUT_FRAME_SIZE];
 int ix_buffer = 0;
 
@@ -32,7 +38,11 @@ void tareaInferencia(void *pvParameters) {
                 
                 if (err == 0) {
                     ei_impulse_result_t result = { 0 };
+
+                    unsigned long tInfInicioUs = micros();
                     err = run_classifier(&signal, &result, false);
+                    unsigned long tInfUs = micros() - tInfInicioUs;
+                    float tInfMs = tInfUs / 1000.0f;
                     
                     if (err == EI_IMPULSE_OK) {
                         float p_caida = 0.0;
@@ -53,8 +63,23 @@ void tareaInferencia(void *pvParameters) {
                         // Activar o desactivar el buzzer físico según la IA
                         if (hayCaida) {
                             digitalWrite(PIN_BUZZER, HIGH);
+
+                            unsigned long ahoraMs = millis();
+                            unsigned long tAdqMs = impactoDetectado ? (ahoraMs - tImpactoMs) : 0;
+                            impactoDetectado = false;
+
+                            tInicioEnvioMqttMs = ahoraMs;
+                            esperandoAckLatencia = true;
+
+                             //Serial.printf("[LATENCIA ESP32] T_adq (ventana): %lu ms | T_inf (DSP+NN): %.2f ms (DSP: %d ms, NN: %d ms)\n",
+                                          // tAdqMs, tInfMs, result.timing.dsp, result.timing.classification);
                         } else {
                             digitalWrite(PIN_BUZZER, LOW);
+
+                            // Limpiar marca si hubo un golpe aislado sin caída hace más de 3 s
+                            if (impactoDetectado && (millis() - tImpactoMs > 3000)) {
+                                impactoDetectado = false;
+                            }
                         }
 
                         Serial.printf("Inferencia IA -> Estado: %s | Prob. Caída: %.2f%% | Prob. Normal: %.2f%%\n", 

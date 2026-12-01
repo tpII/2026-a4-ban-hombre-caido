@@ -6,6 +6,10 @@
 #include "colas.h"
 #include "red_mqtt.h"
 
+// Variables compartidas desde tarea_ia.cpp para medir T_com
+extern volatile unsigned long tInicioEnvioMqttMs;
+extern volatile bool esperandoAckLatencia;
+
 // Consume una muestra cada 20 ms. La salida USB es independiente de MQTT.
 static constexpr TickType_t PERIODO_PUBLICACION = pdMS_TO_TICKS(20);
 
@@ -68,9 +72,15 @@ void tareaComunicacion(void *pvParameters) {
             ) == pdTRUE) {
             
             if (client.connected() && resultadoModelo.caidaDetectada == true) {
+                unsigned long tEsperaColaMs = millis() - tInicioEnvioMqttMs;
+                unsigned long tPubInicioUs = micros();
+
                 // Publicamos
                 client.publish("ban/dispositivo_01/alerta", "Caida");
-                Serial.println("¡Alerta MQTT enviada!");
+
+                float tPubMs = (micros() - tPubInicioUs) / 1000.0f;
+               // Serial.printf("¡Alerta MQTT enviada! | Espera cola: %lu ms | Tiempo publish(): %.2f ms\n",
+                //              tEsperaColaMs, tPubMs);
             }
         }
     }
