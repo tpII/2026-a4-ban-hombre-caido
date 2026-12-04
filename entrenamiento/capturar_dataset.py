@@ -2,7 +2,9 @@
 """Captura ensayos del MPU6050 desde el puerto serie USB del ESP32.
 
 Protocolo esperado por USB (una muestra por linea):
-    DATA,tiempo_ms,acc_x,acc_y,acc_z,gyro_x,gyro_y,gyro_z,presion_pa
+    DATA_ALTURA,tiempo_ms,acc_x,acc_y,acc_z,gyro_x,gyro_y,gyro_z,altura_m
+
+Las tramas DATA de firmwares anteriores no se interpretan como altura.
 
 La ventana de captura se mide usando el timestamp del ESP32, no el tiempo
 que tarda Python en recibir/procesar cada linea.
@@ -38,7 +40,7 @@ except ImportError:
 DEFAULT_BAUD = 115200
 DEFAULT_DURATION = 10.0
 EXPECTED_HZ = 50
-SERIAL_PREFIX = "DATA,"
+SERIAL_PREFIX = "DATA_ALTURA,"
 MAX_SILENCE_SECONDS = 3.0
 
 CSV_FIELDS = [
@@ -54,8 +56,7 @@ CSV_FIELDS = [
     "gyro_x",
     "gyro_y",
     "gyro_z",
-    "presion_pa",
-    "presion_hpa",
+    "altura_m",
 ]
 
 
@@ -83,8 +84,7 @@ def parse_serial_line(raw_line: bytes) -> Optional[dict]:
             "gyro_x": values[3],
             "gyro_y": values[4],
             "gyro_z": values[5],
-            "presion_pa": int(round(values[6])),
-            "presion_hpa": round(values[6] / 100.0, 2),
+            "altura_m": values[6],
         }
     except (ValueError, OverflowError):
         return None
@@ -138,7 +138,7 @@ def countdown() -> None:
 def capture_trial(port: serial.Serial, duration: float) -> list[dict]:
     """Captura duration segundos según millis() del ESP32.
 
-    La primera línea DATA válida define t=0. Los timestamps de millis() son
+    La primera línea DATA_ALTURA válida define t=0. Los timestamps de millis() son
     unsigned de 32 bits, por eso se contempla su eventual desbordamiento.
     """
     duration_ms = int(round(duration * 1000))
@@ -147,7 +147,7 @@ def capture_trial(port: serial.Serial, duration: float) -> list[dict]:
     first_host_time: Optional[float] = None
     last_valid_host_time = time.monotonic()
 
-    print("Esperando la primera muestra DATA del ESP32 por USB...")
+    print("Esperando la primera muestra DATA_ALTURA del ESP32 por USB...")
     print(f"Captura: {duration:g} s | Objetivo: {EXPECTED_HZ} Hz")
     print("Realizá el ensayo cuando comience la captura.\n")
 
@@ -155,16 +155,13 @@ def capture_trial(port: serial.Serial, duration: float) -> list[dict]:
         raw_line = port.readline()
         now = time.monotonic()
 
-        if not raw_line:
+        data = parse_serial_line(raw_line) if raw_line else None
+        if data is None:
             if now - last_valid_host_time > MAX_SILENCE_SECONDS:
                 raise TimeoutError(
-                    "No llegan muestras DATA durante 3 segundos. "
-                    "Revisá el cable USB, el puerto serie y la salida del firmware."
+                    "No llegan muestras DATA_ALTURA durante 3 segundos. "
+                    "Revisá el puerto serie y que el firmware actualizado emita DATA_ALTURA."
                 )
-            continue
-
-        data = parse_serial_line(raw_line)
-        if data is None:
             continue
 
         last_valid_host_time = now
@@ -211,7 +208,7 @@ def save_csv(rows: list[dict], label: str, trial: int, output_dir: Path) -> Path
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Captura seis variables del MPU6050 y la presion del BMP180 por USB."
+        description="Captura seis variables del MPU6050 y la altura relativa estimada con el BMP180 por USB."
     )
     parser.add_argument("--port", help="Puerto serie del ESP32, por ejemplo COM5")
     parser.add_argument("--baud", type=int, default=DEFAULT_BAUD,
@@ -232,7 +229,7 @@ def main() -> int:
     print("=" * 62)
     print(f"Baudrate: {args.baud}")
     print(f"Ventana:  {args.duration:g} s ({args.duration * EXPECTED_HZ:.0f} muestras esperadas)")
-    print("Protocolo: DATA,millis,acc_x,acc_y,acc_z,gyro_x,gyro_y,gyro_z,presion_pa")
+    print("Protocolo: DATA_ALTURA,millis,acc_x,acc_y,acc_z,gyro_x,gyro_y,gyro_z,altura_m")
     print()
 
     label = ask_label()
@@ -275,7 +272,7 @@ def main() -> int:
 
     if received < expected * 0.9:
         print("ADVERTENCIA: faltan muchas muestras respecto de las 50 Hz esperadas.")
-        print("Revisá la temporización del firmware y que la salida DATA sea continua.")
+        print("Revisá la temporización del firmware y que la salida DATA_ALTURA sea continua.")
     elif received > expected * 1.1:
         print("ADVERTENCIA: llegaron más muestras de las esperadas; revisá el firmware.")
     else:

@@ -35,41 +35,37 @@ static constexpr float referenciaAcelZ =  0.6597f;
 static constexpr TickType_t PERIODO_MPU = pdMS_TO_TICKS(20);   // 50 Hz
 static constexpr TickType_t PERIODO_BMP = pdMS_TO_TICKS(100);  // 10 Hz
 
-// ====================================================================
-// ZONA MODIFICADA: Conversión a metros relativos
-// ====================================================================
-static portMUX_TYPE muxPresion = portMUX_INITIALIZER_UNLOCKED;
-static float ultimaAlturaM = 0.0f;       // Ahora guarda metros (float)
-static int32_t presionReferencia = 0;    // Guarda la presión inicial
-static bool presionValida = false;
+// La presión inicial en pascales fija el nivel de referencia (0 m).
+static portMUX_TYPE muxAltura = portMUX_INITIALIZER_UNLOCKED;
+static float ultimaAlturaRelativaM = 0.0f;
+static int32_t presionReferenciaPa = 0;
+static bool alturaValida = false;
 
-static float obtenerUltimaPresion() {
-    float altura;
-    portENTER_CRITICAL(&muxPresion);
-    altura = presionValida ? ultimaAlturaM : 0.0f;
-    portEXIT_CRITICAL(&muxPresion);
-    return altura;
+static float obtenerUltimaAlturaRelativaM() {
+    portENTER_CRITICAL(&muxAltura);
+    const float alturaRelativaM = alturaValida ? ultimaAlturaRelativaM : 0.0f;
+    portEXIT_CRITICAL(&muxAltura);
+    return alturaRelativaM;
 }
 
-static void actualizarPresion(int32_t nuevaPresion) {
-    if (nuevaPresion <= 0) {
+static void actualizarAlturaDesdePresion(int32_t presionPa) {
+    if (presionPa <= 0) {
         return;
     }
 
     // 1. Guardar la primera lectura como nuestra presión basal (Nivel 0)
-    if (presionReferencia == 0) {
-        presionReferencia = nuevaPresion;
+    if (presionReferenciaPa == 0) {
+        presionReferenciaPa = presionPa;
     }
 
     // 2. Convertir Pascales a Metros relativos usando la fórmula barométrica
-    float altura = 44330.0f * (1.0f - pow((float)nuevaPresion / (float)presionReferencia, 1.0f / 5.255f));
+    const float alturaRelativaM = 44330.0f * (1.0f - pow((float)presionPa / (float)presionReferenciaPa, 1.0f / 5.255f));
 
-    portENTER_CRITICAL(&muxPresion);
-    ultimaAlturaM = altura;
-    presionValida = true;
-    portEXIT_CRITICAL(&muxPresion);
+    portENTER_CRITICAL(&muxAltura);
+    ultimaAlturaRelativaM = alturaRelativaM;
+    alturaValida = true;
+    portEXIT_CRITICAL(&muxAltura);
 }
-// ====================================================================
 
 bool inicializarSensores() {
     Wire.begin(PIN_SDA_MPU, PIN_SCL_MPU);
@@ -93,11 +89,10 @@ bool inicializarSensores() {
     if (bmpOK) {
         Serial.println("BMP180 encontrado (modo STANDARD).");
 
-        // Obtener una primera presion valida antes de iniciar la captura.
-        // De esta manera, ninguna muestra inicial del MPU sale con presion cero.
-        actualizarPresion(bmp.readPressure());
+        // Fijar el nivel de referencia antes de iniciar la captura.
+        actualizarAlturaDesdePresion(bmp.readPressure());
 
-        if (presionReferencia > 0) {
+        if (presionReferenciaPa > 0) {
             Serial.println("Primera lectura de presion BMP180 valida.");
         } else {
             Serial.println("Advertencia: aun no se obtuvo una presion BMP180 valida.");
@@ -106,7 +101,7 @@ bool inicializarSensores() {
         Serial.println("Error BMP180.");
     }
 
-    return mpuOK && bmpOK && presionReferencia > 0;
+    return mpuOK && bmpOK && presionReferenciaPa > 0;
 }
 
 void tareaSensores(void *pvParameters) {
@@ -136,7 +131,7 @@ void tareaSensores(void *pvParameters) {
 
         // La tarea MPU no realiza ninguna conversion del BMP180.
         // Solo copia la ultima altura relativa calculada (en metros).
-        datos.presion = obtenerUltimaPresion();
+        datos.alturaRelativaM = obtenerUltimaAlturaRelativaM();
 
         // 1. Encolar para Telemetría (Serial/MQTT)
         if (colaTelemetria != nullptr) {
@@ -175,7 +170,7 @@ void tareaBMP180(void *pvParameters) {
 
         // Esta conversion puede tardar varios milisegundos, pero ocurre
         // en esta tarea independiente y no bloquea la lectura del MPU6050.
-        const int32_t nuevaPresion = bmp.readPressure();
-        actualizarPresion(nuevaPresion);
+        const int32_t presionPa = bmp.readPressure();
+        actualizarAlturaDesdePresion(presionPa);
     }
 }

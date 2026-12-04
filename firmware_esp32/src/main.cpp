@@ -62,7 +62,7 @@ void setup() {
     }
 
     Serial.println("Frecuencias configuradas: MPU6050 50 Hz / BMP180 10 Hz.");
-    Serial.println("Salida USB: DATA,millis,acc_x,acc_y,acc_z,gyro_x,gyro_y,gyro_z,presion_pa");
+    Serial.println("Formato de captura USB: DATA_ALTURA,millis,acc_x,acc_y,acc_z,gyro_x,gyro_y,gyro_z,altura_relativa_m");
 
     crearTareas();
 }

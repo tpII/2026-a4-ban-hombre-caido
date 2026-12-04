@@ -3,7 +3,7 @@
 
 #include <Arduino.h>
 
-// Muestra inercial a 50 Hz, asociada a la ultima presion valida del BMP180 (10 Hz).
+// Muestra inercial a 50 Hz con la última altura relativa estimada (BMP180 a 10 Hz).
 struct Mediciones {
     uint32_t tiempoMs;
 
@@ -17,7 +17,7 @@ struct Mediciones {
 
     float tempMPU;
     float tempBMP;
-    float presion; // unidad en metros
+    float alturaRelativaM; // Metros respecto de la altura al iniciar.
 };
 
 // Mensaje pendiente de publicacion MQTT.

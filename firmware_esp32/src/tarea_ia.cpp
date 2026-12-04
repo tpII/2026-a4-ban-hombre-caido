@@ -23,7 +23,7 @@ void tareaInferencia(void *pvParameters) {
                 buffer_ia[ix_buffer++] = datos.giroX;
                 buffer_ia[ix_buffer++] = datos.giroY;
                 buffer_ia[ix_buffer++] = datos.giroZ;
-                buffer_ia[ix_buffer++] = (float)datos.presion; 
+                buffer_ia[ix_buffer++] = datos.alturaRelativaM;
             }
 
             if (ix_buffer >= EI_CLASSIFIER_DSP_INPUT_FRAME_SIZE) {
