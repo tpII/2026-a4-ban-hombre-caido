@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import mqtt from 'mqtt';
 import './App.css';
 
-const BROKER_WS = 'ws://192.168.100.38:9001';
+const BROKER_WS = 'ws://192.168.1.41:9001';
 const TOPICO = 'ban/dispositivo_01/alerta';
 
 function App() {
