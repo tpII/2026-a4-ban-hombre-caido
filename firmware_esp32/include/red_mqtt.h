@@ -8,6 +8,7 @@
 extern PubSubClient client;
 
 void setup_wifi();
+bool atender_wifi_serial();
 void setup_mqtt();
 void reconnect_mqtt();
 void mqtt_callback(char* topic, byte* payload, unsigned int length);

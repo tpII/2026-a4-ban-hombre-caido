@@ -42,11 +42,14 @@ void tareaComunicacion(void *pvParameters) {
     setup_mqtt();
 
     for (;;) {
-        if (!client.connected()) {
+        const bool wifiConectado = atender_wifi_serial();
+        if (wifiConectado && !client.connected()) {
             reconnect_mqtt();
         }
 
-        client.loop();
+        if (wifiConectado) {
+            client.loop();
+        }
 
         // 1. Envío de telemetría de sensores
         if (xQueueReceive(
@@ -55,7 +58,7 @@ void tareaComunicacion(void *pvParameters) {
                 pdMS_TO_TICKS(10)
             ) == pdTRUE) {
 
-            if (client.connected()) {
+            if (wifiConectado && client.connected()) {
                 client.publish("prueba/salida", mensaje.payload);
             }
         }
@@ -67,7 +70,7 @@ void tareaComunicacion(void *pvParameters) {
                 pdMS_TO_TICKS(10)
             ) == pdTRUE) {
             
-            if (client.connected() && resultadoModelo.caidaDetectada == true) {
+            if (wifiConectado && client.connected() && resultadoModelo.caidaDetectada) {
                 // Publicamos
                 client.publish("ban/dispositivo_01/alerta", "Caida");
                 Serial.println("¡Alerta MQTT enviada!");
