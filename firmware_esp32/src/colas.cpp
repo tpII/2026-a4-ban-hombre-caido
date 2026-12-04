@@ -9,13 +9,13 @@ bool inicializarColas() {
     // Buffer de 20 muestras (400 ms a 50 Hz) para desacoplar adquisicion y publicacion.
     colaTelemetria = xQueueCreate(20, sizeof(Mediciones));
 
-    // Buffer corto para mensajes pendientes de envio MQTT.
+    // Buffer corto para mensajes pendientes de envio MQTT. Cola para generar mensajes para los CSVs
     colaPublicaciones = xQueueCreate(3, sizeof(MensajeMQTT));
     
-    // Buffer para resultados de inferencia de caídas.
+    // Buffer para resultados de inferencia de caídas. Cola salida para tarea de inferencia de la IA
     colaResultadosIA = xQueueCreate(5, sizeof(ResultadoIA));
     
-    //Buffer para resultados de inferencia de caídas.
+    //Buffer para resultados de inferencia de caídas. Cola entrada para enviar datos a la tarea de inferencia de la IA
     colaParaIA = xQueueCreate(20, sizeof(Mediciones));
 
     if (colaResultadosIA == NULL) {
