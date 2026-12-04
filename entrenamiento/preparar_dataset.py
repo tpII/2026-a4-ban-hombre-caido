@@ -10,17 +10,10 @@ Genera:
     salida_procesamiento/graficos_caida/*.png
     salida_procesamiento/revision_eventos.csv
 
-Luego:
-1) Abrir revision_eventos.csv.
-2) Para cada ensayo CAIDA, completar/ajustar:
-       inicio_evento_s
-       fin_evento_s
-   usando los gráficos como referencia. El pico sugerido es solo una ayuda.
-3) Ejecutar:
-    python preparar_dataset.py --input dataset.zip --export-events
-
-Esto exporta un CSV por evento revisado en:
+También exporta automáticamente los recortes en:
     salida_procesamiento/eventos_caida/
+
+La planilla permite ajustar los intervalos para las próximas ejecuciones.
 
 Dependencias:
     pip install pandas numpy matplotlib
@@ -46,7 +39,9 @@ REQUIRED_COLUMNS = {
     "acc_x", "acc_y", "acc_z",
     "gyro_x", "gyro_y", "gyro_z",
 }
-OPTIONAL_COLUMNS = ["presion_pa", "presion_hpa"]
+EDGE_IMPULSE_COLUMNS = ["timestamp", "acc_x", "acc_y", "acc_z",
+                        "gyro_x", "gyro_y", "gyro_z", "altura_m"]
+
 
 
 def load_csv_files(input_path: Path):
@@ -99,6 +94,23 @@ def suggested_peak_time(data: pd.DataFrame) -> float:
     """
     idx = int(data["acc_magnitud"].to_numpy().argmax())
     return float(data.loc[idx, "tiempo_relativo_s"])
+
+
+def format_edge_impulse(event: pd.DataFrame) -> pd.DataFrame:
+    altura = next((col for col in ("altura_m", "altura_relativa_m") if col in event), None)
+    if altura is None:
+        raise ValueError("falta altura_m o altura_relativa_m; no se convierte presión automáticamente")
+    if "tiempo_esp_ms" not in event:
+        raise ValueError("falta tiempo_esp_ms")
+    columns = ["tiempo_esp_ms", *EDGE_IMPULSE_COLUMNS[1:-1], altura]
+    result = event.loc[:, columns].apply(pd.to_numeric, errors="coerce")
+    result.columns = EDGE_IMPULSE_COLUMNS
+    if not np.isfinite(result.to_numpy(dtype=float)).all():
+        raise ValueError("el recorte contiene datos vacíos o no numéricos")
+    if (result["timestamp"] % 1 != 0).any():
+        raise ValueError("tiempo_esp_ms debe contener milisegundos enteros")
+    result["timestamp"] = result["timestamp"].astype("int64")
+    return result
 
 
 def make_plot(data: pd.DataFrame, filename: str, output_dir: Path,
@@ -154,8 +166,8 @@ def main():
                         help="Margen final sugerido después del pico (segundos).")
     parser.add_argument("--include-no-caida", action="store_true",
                         help="También genera gráficos para ensayos NO_CAIDA.")
-    parser.add_argument("--export-events", action="store_true",
-                        help="Exporta eventos según inicio/fin editados en revision_eventos.csv.")
+    # Se sigue aceptando para no romper los comandos anteriores.
+    parser.add_argument("--export-events", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
 
     input_path = Path(args.input).expanduser().resolve()
@@ -213,11 +225,9 @@ def main():
             keep = ["archivo", "inicio_evento_s", "fin_evento_s", "revisado", "observaciones"]
             if set(keep).issubset(old.columns):
                 old = old[keep].drop_duplicates("archivo", keep="last")
-                new_review = new_review.drop(columns=["inicio_evento_s", "fin_evento_s",
-                                                       "revisado", "observaciones"])
-                new_review = new_review.merge(old, on="archivo", how="left")
-                new_review["revisado"] = new_review["revisado"].fillna("NO")
-                new_review["observaciones"] = new_review["observaciones"].fillna("")
+                new_review = new_review.merge(old, on="archivo", how="left", suffixes=("", "_previo"))
+                for col in keep[1:]:
+                    new_review[col] = new_review.pop(f"{col}_previo").combine_first(new_review[col])
         except Exception as exc:
             print(f"[AVISO] No pude recuperar revisiones anteriores: {exc}")
 
@@ -225,42 +235,44 @@ def main():
     print(f"\nGráficos guardados en: {plots_dir}")
     print(f"Planilla de revisión: {review_path}")
 
-    if args.export_events:
-        events_dir = output_dir / "eventos_caida"
-        events_dir.mkdir(parents=True, exist_ok=True)
-        exported = 0
+    events_dir = output_dir / "eventos_caida"
+    events_dir.mkdir(parents=True, exist_ok=True)
+    exported = 0
 
-        for _, row in new_review.iterrows():
-            filename = str(row["archivo"])
-            if filename not in frames:
-                # En modo exportación se vuelven a cargar todos los archivos más abajo.
-                continue
-            try:
-                start = float(row["inicio_evento_s"])
-                end = float(row["fin_evento_s"])
-            except (TypeError, ValueError):
-                print(f"[PENDIENTE] {filename}: inicio/fin no válidos.")
-                continue
+    for _, row in new_review.iterrows():
+        filename = str(row["archivo"])
+        if filename not in frames:
+            # En modo exportación se vuelven a cargar todos los archivos más abajo.
+            continue
+        try:
+            start = float(row["inicio_evento_s"])
+            end = float(row["fin_evento_s"])
+        except (TypeError, ValueError):
+            print(f"[PENDIENTE] {filename}: inicio/fin no válidos.")
+            continue
 
-            if not np.isfinite(start) or not np.isfinite(end) or end <= start:
-                print(f"[PENDIENTE] {filename}: intervalo inválido.")
-                continue
+        if not np.isfinite(start) or not np.isfinite(end) or end <= start:
+            print(f"[PENDIENTE] {filename}: intervalo inválido.")
+            continue
 
-            data = frames[filename]
-            event = data[(data["tiempo_relativo_s"] >= start) &
-                         (data["tiempo_relativo_s"] <= end)].copy()
-            if event.empty:
-                print(f"[PENDIENTE] {filename}: el intervalo no contiene muestras.")
-                continue
+        data = frames[filename]
+        event = data[(data["tiempo_relativo_s"] >= start) &
+                     (data["tiempo_relativo_s"] <= end)].copy()
+        if event.empty:
+            print(f"[PENDIENTE] {filename}: el intervalo no contiene muestras.")
+            continue
 
-            event["etiqueta"] = "CAIDA"
-            event.to_csv(events_dir / f"{safe_filename(filename)}_evento.csv",
-                         index=False, encoding="utf-8-sig")
-            exported += 1
+        try:
+            formatted = format_edge_impulse(event)
+        except ValueError as exc:
+            print(f"[OMITIDO] {filename}: {exc}.")
+            continue
+        formatted.to_csv(events_dir / f"{safe_filename(filename)}_evento.csv",
+                         index=False, encoding="utf-8")
+        exported += 1
 
-        print(f"\nEventos exportados: {exported}/{len(new_review)}")
-        print(f"Carpeta de eventos: {events_dir}")
-        print("Nota: solo se exportan los intervalos revisados en la planilla.")
+    print(f"\nEventos exportados: {exported}/{len(new_review)}")
+    print(f"Carpeta de eventos: {events_dir}")
 
 
 if __name__ == "__main__":

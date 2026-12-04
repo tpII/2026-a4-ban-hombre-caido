@@ -6,7 +6,7 @@
 pip install pandas numpy matplotlib
 ```
 
-## 2. Primera ejecución: generar gráficos y planilla
+## 2. Generar gráficos, planilla y recortes en una sola ejecución
 
 Colocá `preparar_dataset.py` junto a `dataset.zip` y ejecutá:
 
@@ -17,30 +17,20 @@ python preparar_dataset.py --input dataset.zip
 Se crea `salida_procesamiento/` con:
 - `graficos_caida/`: un gráfico por ensayo CAIDA.
 - `revision_eventos.csv`: planilla editable con un pico sugerido y un intervalo inicial.
+- `eventos_caida/`: recortes CSV con el formato de la muestra 38:
+  `timestamp,acc_x,acc_y,acc_z,gyro_x,gyro_y,gyro_z,altura_m`.
 
 El pico sugerido es solamente una referencia automática basada en la mayor magnitud de aceleración. **No confirma por sí solo dónde ocurrió la caída.**
 
-## 3. Revisar los eventos
+Podés usar `--input dataset` para procesar las capturas de la carpeta en vez del ZIP. Si un ensayo tiene solo presión, el script lo omite de la exportación y avisa. No convierte presión automáticamente.
+
+## 3. Ajustar los intervalos (opcional)
 
 Abrí cada gráfico. En la planilla, corregí `inicio_evento_s` y `fin_evento_s` para que el intervalo incluya el movimiento de caída y el impacto, con algo de contexto antes y después.
 
 No hace falta que el evento esté centrado exactamente en 5 segundos. Cada ensayo se revisa según sus propias señales.
 
-Marcá `revisado` como `SI` cuando hayas comprobado el intervalo.
-
-## 4. Exportar los recortes
-
-Cuando hayas revisado la planilla:
-
-```bash
-python preparar_dataset.py --input dataset.zip --export-events
-```
-
-Los recortes quedan en `salida_procesamiento/eventos_caida/`.
-
-## Importante
-
-Esta primera versión no genera todavía las ventanas definitivas para entrenar. Primero validamos manualmente los 20 eventos. Después construiremos un segundo paso para crear ventanas temporales y separar ensayos completos entre entrenamiento, validación y prueba.
+Volvé a ejecutar el mismo comando para regenerar los recortes con los tiempos guardados. No hace falta marcar `revisado` ni pasar `--export-events`.
 
 Para incluir gráficos de los ensayos NO_CAIDA también:
 
