@@ -1,6 +1,6 @@
 # Medición de latencia de la alarma
 
-El panel de `web_app` muestra la latencia estimada del evento que abre la alarma y el máximo observado desde que se abrió la página. No es un máximo garantizado del sistema.
+La latencia ya no se muestra en el panel de Cuidapp. Se conservan el cálculo en `src/latenciaAlarma.js` y las marcas del firmware para pruebas técnicas. El procedimiento de abajo corresponde a la versión instrumentada del panel.
 
 1. **Ventana completa → publicación:** desde que la tarea de IA termina de cargar el buffer del modelo (antes de preparar la señal y ejecutar `run_classifier()`), hasta justo antes de publicar la alerta. Incluye la inferencia, el procesamiento posterior y la espera en la cola de resultados, pero no el llenado de la ventana. No es el tiempo de inferencia puro ni mide desde el impacto.
 2. **Publicación → recepción:** diferencia entre la hora Unix incluida en la alerta y la hora de ingreso al callback en el navegador. Incluye Wi-Fi, broker y WebSocket; cualquier diferencia entre relojes afecta esta estimación.

@@ -1,146 +1,95 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import mqtt from 'mqtt';
+import { useState } from 'react';
+import Icon from './Icon.jsx';
+import useMonitor from './useMonitor.js';
 import './App.css';
-import { leerAlerta, medirLatencia } from './latenciaAlarma.js';
 
-const BROKER_WS = 'ws://192.168.1.41:9001';
-const TOPICO = 'ban/dispositivo_01/alerta';
+const dia = new Intl.DateTimeFormat('es-AR', { dateStyle: 'long' });
+const hora = new Intl.DateTimeFormat('es-AR', { timeStyle: 'short' });
+const filtros = [['todos', 'Todos'], ['pendientes', 'Pendientes'], ['atendidos', 'Atendidos']];
 
-function App() {
-  const [alarma, setAlarma] = useState(null);
-  const salidaLatencia = useRef(null);
-  const maximoMs = useRef(null);
-  const [estadoConexion, setEstadoConexion] = useState('Desconectado');
-  const [ultimosAvisos] = useState([
-    { hora: 'Hoy, 10:42', evento: 'Caída detectada', estado: 'Pendiente', tipo: 'badge-red' },
-    { hora: 'Ayer, 18:15', evento: 'Auxilio por botón', estado: 'Atendido', tipo: 'badge-green' }
-  ]);
+function FechaAviso({ fecha }) {
+  return <time dateTime={new Date(fecha).toISOString()}>{dia.format(fecha)} · {hora.format(fecha)}</time>;
+}
 
-  useEffect(() => {
-    const client = mqtt.connect(BROKER_WS, {
-      clientId: `web_react_${Math.random().toString(16).substring(2, 8)}`,
-      clean: true,
-      reconnectPeriod: 2000,
-    });
+function EstadoAviso({ aviso }) {
+  const pendiente = aviso.atendidaEn === null;
+  return <span className={`aviso-tag ${pendiente ? 'pendiente' : ''}`}>
+    <Icon nombre={pendiente ? 'reloj' : 'check'} size={16} />{pendiente ? 'Pendiente' : 'Atendida'}
+  </span>;
+}
 
-    client.on('connect', () => {
-      setEstadoConexion('Conectado');
-      client.subscribe(TOPICO, (err) => {
-        if (err) console.error('Error al suscribirse:', err);
-      });
-    });
-
-    client.on('message', (topic, message) => {
-      const recepcionMonoMs = performance.now();
-      const recepcionUnixMs = Date.now();
-      if (topic !== TOPICO) return;
-      const datos = leerAlerta(message.toString());
-      if (!datos) return;
-
-      // Medir solo el mensaje que abre el banner, no los que llegan abierto.
-      const nueva = { datos, recepcionUnixMs, recepcionMonoMs, visibleAlRecibir: document.visibilityState === 'visible' };
-      setAlarma((actual) => actual ?? nueva);
-    });
-
-    client.on('error', (err) => {
-      console.error('Error MQTT:', err);
-      setEstadoConexion('Error');
-    });
-
-    return () => {
-      client.removeAllListeners();
-      client.end(true);
-    };
-  }, []);
-
-  useLayoutEffect(() => {
-    const montajeMonoMs = performance.now();
-    if (!alarma?.datos || !salidaLatencia.current) return;
-    if (!alarma.visibleAlRecibir || document.visibilityState !== 'visible') {
-      salidaLatencia.current.textContent = 'Latencia no registrada: la pestaña no estaba visible.';
-      return;
-    }
-    const m = medirLatencia(alarma.datos, alarma.recepcionUnixMs, alarma.recepcionMonoMs, montajeMonoMs);
-    const ms = (valor) => valor === null ? 'no disponible' : `${valor.toFixed(1)} ms`;
-    if (m.totalEstimadoMs !== null) {
-      maximoMs.current = Math.max(maximoMs.current ?? 0, m.totalEstimadoMs);
-    }
-    const aviso = m.mqttMs === null ? ' No hay una marca MQTT válida; comprobá la sincronización de los relojes.' : '';
-    salidaLatencia.current.textContent = `Latencia estimada de ventana completa a banner: ${ms(m.totalEstimadoMs)} · `
-      + `Máxima observada en esta página: ${ms(maximoMs.current)}. `
-      + `Ventana completa → publicación: ${ms(m.ventanaAPublicacionMs)} · MQTT: ${ms(m.mqttMs)} · `
-      + `Recepción → DOM: ${ms(m.webHastaDOMMs)}.${aviso}`;
-    console.info('[Latencia de alarma, ms]', { ...m, maximoObservadoMs: maximoMs.current });
-  }, [alarma]);
+export default function App() {
+  const { avisos, conectado, atender, errorGuardado } = useMonitor();
+  const [filtro, setFiltro] = useState('todos');
+  const alerta = avisos.find(aviso => aviso.atendidaEn === null);
+  const ultima = avisos[0];
+  const visibles = avisos.filter(aviso => filtro === 'todos' || (filtro === 'pendientes') === (aviso.atendidaEn === null));
 
   return (
-    <div className="dashboard-container">
-      <header className="header">
-        <div className="logo">🛡️ Monitoreo de caídas</div>
-        <span style={{ fontSize: '0.85rem', fontWeight: 600, color: estadoConexion === 'Conectado' ? '#2f855a' : '#c53030' }}>
-          ● {estadoConexion}
-        </span>
-        <nav className="nav-links">
-          <button className="btn-nav" onClick={() => setAlarma((actual) => actual ?? {})}>Simular Caída</button>
-        </nav>
+    <div id="inicio" className="cuidapp">
+      <a className="skip" href="#contenido">Ir al contenido</a>
+      <header className="topbar glass shell">
+        <a className="wordmark" href="#inicio" aria-label="Cuidapp, inicio"><span className="marca"><Icon nombre="marca" size={25} /></span>Cuidapp<span className="punto">.</span></a>
+        <nav aria-label="Navegación principal"><a className="navlink" href="#historial"><Icon nombre="archivo" size={17} /> Historial</a></nav>
+        <div className={`estado ${conectado ? 'online' : ''}`} role="status" aria-label="Conexión del dispositivo">
+          <span className="estado-dot" />{conectado ? 'Conectado' : 'Desconectado'}
+        </div>
       </header>
-
-      <main className="main-content">
-        <div className="page-header">
-          <h1>Seguimiento de Elena</h1>
-          <p>Avisos y estado del dispositivo</p>
+      <main id="contenido" className="shell" tabIndex={-1}>
+        <div className="intro">
+          <p className="eyebrow"><span /> MONITOREO DE CAÍDAS</p>
+          <h1>Seguimiento del usuario<span className="punto">.</span></h1>
+          <p>Alertas del dispositivo y registro de lo que pasó.</p>
         </div>
-
-        {alarma && (
-          <div className="alert-banner">
-            <h2>⚠️ Caída detectada</h2>
-            <p>Alerta enviada a Ana</p>
-            <p>Pendiente de atención</p>
-            {alarma.datos && <p ref={salidaLatencia} />}
-            <div className="alert-actions">
-              <button className="btn-danger" onClick={() => setAlarma(null)}>
-                Apagar alarma
-              </button>
-              <span>Apagar solo después de comprobar que Elena está a salvo.</span>
+        <div className="panorama">
+          <section className={`monitor glass ${alerta ? 'alerta-activa' : ''}`} aria-labelledby="monitor-titulo">
+            <div className="monitor-arte" aria-hidden="true">
+              <i /><i /><i />
+              <div className="orb"><Icon nombre={alerta ? 'alarma' : 'marca'} size={68} /></div>
             </div>
-          </div>
-        )}
-
-        <div className="info-grid">
-          <div className="card">
-            <h3>Dispositivo</h3>
-            <div className="device-status">
-              <p><span style={{ color: '#48bb78' }}>●</span> Encendido</p>
-            </div>
-          </div>
-
-          <div className="card contact-card">
-            <h3>Contacto de aviso</h3>
-            <div className="card-content">
-              <div className="avatar">AM</div>
-              <div className="contact-details">
-                <p><strong>Ana</strong> · Familiar</p>
-                <p className="subtext">Notificaciones activas</p>
+            <div className="monitor-cuerpo">
+              <p className="panel-kicker"><Icon nombre="pulso" size={18} /> ESTADO DE LAS ALERTAS</p>
+              <div aria-live="assertive" aria-atomic="true">
+                <h2 id="monitor-titulo">{alerta ? 'Caída detectada' : 'Sin alertas activas'}</h2>
+                <p className="monitor-detalle">{alerta
+                  ? 'Comprobá que el usuario esté a salvo antes de marcar la alerta como atendida.'
+                  : conectado ? 'Las nuevas alertas del dispositivo aparecerán acá.'
+                    : 'No se están recibiendo datos. Revisá que el dispositivo esté encendido y tenga conexión.'}</p>
               </div>
+              {alerta && <button type="button" className="accion principal" onClick={() => atender(alerta.id)}><Icon nombre="check" size={19} /> Marcar como atendida</button>}
+            </div>
+          </section>
+          <aside className="ultimo glass" aria-labelledby="ultimo-titulo">
+            <div className="ultimo-head"><span className="icon-tile"><Icon nombre="reloj" size={23} /></span><p className="panel-kicker">ACTIVIDAD RECIENTE</p></div>
+            <div className="ultimo-detail">
+              <h2 id="ultimo-titulo">Última alerta</h2>
+              {ultima ? <><FechaAviso fecha={ultima.fecha} /><EstadoAviso aviso={ultima} /></> : <p>Todavía no hay caídas registradas.</p>}
+            </div>
+            <a className="text-link" href="#historial">Ver historial <Icon nombre="flecha" size={17} /></a>
+          </aside>
+        </div>
+        <section id="historial" className="historial glass" aria-labelledby="historial-titulo">
+          <div className="historial-head">
+            <div><h2 id="historial-titulo">Historial de alertas</h2><p>Caídas registradas desde este panel.</p></div>
+            <div className="filtros" role="group" aria-label="Filtrar historial">
+              {filtros.map(([id, label]) => <button key={id} type="button" aria-pressed={filtro === id} onClick={() => setFiltro(id)}>{label}</button>)}
             </div>
           </div>
-        </div>
-
-        <div className="history-section">
-          <h3>Últimos avisos</h3>
-          <ul className="history-list">
-            {ultimosAvisos.map((aviso, index) => (
-              <li key={index} className="history-item">
-                <span className="time">{aviso.hora}</span>
-                <span className="event">{aviso.evento}</span>
-                <span className={`badge ${aviso.tipo}`}>{aviso.estado}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
+          {visibles.length ? <ul className="lista">
+            {visibles.map(aviso => <li key={aviso.id} className="fila">
+              <span className="event-icon"><Icon nombre={aviso.atendidaEn === null ? 'alarma' : 'check'} size={20} /></span>
+              <div className="event-info"><strong>Caída detectada</strong><FechaAviso fecha={aviso.fecha} /></div>
+              <EstadoAviso aviso={aviso} />
+            </li>)}
+          </ul> : <div className="vacio">
+            <span className="event-icon"><Icon nombre="archivo" size={21} /></span>
+            <div><strong>{filtro === 'todos' ? 'Aún no hay alertas registradas' : filtro === 'pendientes' ? 'No hay alertas pendientes' : 'No hay alertas atendidas'}</strong>
+              <p>{filtro === 'todos' ? 'Cuando llegue una alerta del dispositivo, quedará registrada acá.' : 'Podés elegir «Todos» para consultar el historial completo.'}</p></div>
+          </div>}
+          {errorGuardado && <p className="aviso-guardado" role="status">El navegador no pudo guardar el historial. Los cambios de esta sesión podrían perderse al cerrar la página.</p>}
+        </section>
       </main>
+      <footer className="shell pie"><span><Icon nombre="candado" size={16} /> El historial se guarda en este navegador.</span><span>El panel registra alertas mientras está abierto.</span></footer>
     </div>
   );
 }
-
-export default App;

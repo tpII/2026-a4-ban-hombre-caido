@@ -1,4 +1,14 @@
-# React + Vite
+# Cuidapp · Monitoreo de caídas
+
+Desde `web_app`: `npm install` y `npm run dev`. Para abrirlo en un teléfono de la misma red, usá `npm run dev -- --host` y la dirección de tu computadora. El teléfono también debe poder alcanzar el broker MQTT por WebSocket. Podés cambiar su dirección mediante `VITE_MQTT_URL` en `.env.local` y reiniciar Vite.
+
+- **Conectado** requiere telemetría válida y reciente del ESP32 (`prueba/salida`); si no llegan muestras durante 6 segundos o se corta el broker, pasa a **Desconectado**. Este montaje usa un dispositivo por tópico de telemetría.
+- El historial guarda en este navegador las alertas MQTT que recibe el panel abierto. Conserva las pendientes y las últimas 100 atendidas. Alertas consecutivas sin atender y separadas por menos de 6 segundos se agrupan. No hay sincronización entre dispositivos ni recuperación de mensajes enviados mientras el panel estaba cerrado.
+- El tiempo de respuesta no se muestra en la interfaz.
+
+Verificación: `node --test`, `npm run lint` y `npm run build`.
+
+## Base del proyecto: React + Vite
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
