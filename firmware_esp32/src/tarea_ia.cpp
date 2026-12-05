@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
+#include <esp_timer.h>
 #include "colas.h"
 #include "sensores.h"
 #include "tarea_ia.h"
@@ -12,13 +13,11 @@ int ix_buffer = 0;
 
 void tareaInferencia(void *pvParameters) {
     Mediciones datos;
-    int64_t primeraLecturaUs = 0;
     
     for (;;) {
         if (xQueueReceive(colaParaIA, &datos, portMAX_DELAY) == pdTRUE) {
             
             if (ix_buffer + 7 <= EI_CLASSIFIER_DSP_INPUT_FRAME_SIZE) {
-                if (ix_buffer == 0) primeraLecturaUs = datos.lecturaUs;
                 buffer_ia[ix_buffer++] = datos.acelX; 
                 buffer_ia[ix_buffer++] = datos.acelY;
                 buffer_ia[ix_buffer++] = datos.acelZ;
@@ -29,6 +28,8 @@ void tareaInferencia(void *pvParameters) {
             }
 
             if (ix_buffer >= EI_CLASSIFIER_DSP_INPUT_FRAME_SIZE) {
+                // La ventana ya está completa: no contar el tiempo de llenado.
+                const int64_t ventanaListaUs = esp_timer_get_time();
                 signal_t signal;
                 int err = numpy::signal_from_buffer(buffer_ia, EI_CLASSIFIER_DSP_INPUT_FRAME_SIZE, &signal);
                 
@@ -68,7 +69,7 @@ void tareaInferencia(void *pvParameters) {
                         res.caidaDetectada = hayCaida;
                         res.probCaida = p_caida;
                         res.probNoCaida = p_nocaida;
-                        res.primeraLecturaUs = primeraLecturaUs;
+                        res.ventanaListaUs = ventanaListaUs;
                         
                         xQueueSend(colaResultadosIA, &res, 0);
                     }

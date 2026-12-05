@@ -6,7 +6,6 @@
 // Muestra inercial a 50 Hz con la última altura relativa estimada (BMP180 a 10 Hz).
 struct Mediciones {
     uint32_t tiempoMs;
-    int64_t lecturaUs;
 
     float acelX;
     float acelY;

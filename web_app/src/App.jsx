@@ -66,9 +66,9 @@ function App() {
       maximoMs.current = Math.max(maximoMs.current ?? 0, m.totalEstimadoMs);
     }
     const aviso = m.mqttMs === null ? ' No hay una marca MQTT válida; comprobá la sincronización de los relojes.' : '';
-    salidaLatencia.current.textContent = `Latencia estimada hasta el banner: ${ms(m.totalEstimadoMs)} · `
+    salidaLatencia.current.textContent = `Latencia estimada de ventana completa a banner: ${ms(m.totalEstimadoMs)} · `
       + `Máxima observada en esta página: ${ms(maximoMs.current)}. `
-      + `Sensor → publicación: ${ms(m.sensorAPublicacionMs)} · MQTT: ${ms(m.mqttMs)} · `
+      + `Ventana completa → publicación: ${ms(m.ventanaAPublicacionMs)} · MQTT: ${ms(m.mqttMs)} · `
       + `Recepción → DOM: ${ms(m.webHastaDOMMs)}.${aviso}`;
     console.info('[Latencia de alarma, ms]', { ...m, maximoObservadoMs: maximoMs.current });
   }, [alarma]);

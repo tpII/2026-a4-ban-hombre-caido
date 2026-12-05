@@ -38,8 +38,8 @@ void publicarAlerta(const ResultadoIA& resultado) {
 
     char mensaje[128];
     const int largo = snprintf(mensaje, sizeof(mensaje),
-        "{\"evento\":\"Caida\",\"sensor_a_envio_us\":%" PRId64 ",\"envio_unix_ms\":%s}",
-        envioUs - resultado.primeraLecturaUs, hora);
+        "{\"evento\":\"Caida\",\"ventana_a_envio_us\":%" PRId64 ",\"envio_unix_ms\":%s}",
+        envioUs - resultado.ventanaListaUs, hora);
     // Un fallo de formato no debe impedir el aviso.
     const char* payload = largo > 0 && static_cast<size_t>(largo) < sizeof(mensaje) ? mensaje : "Caida";
     if (client.publish("ban/dispositivo_01/alerta", payload)) {
