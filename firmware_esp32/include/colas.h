@@ -14,6 +14,7 @@ struct ResultadoIA {
     bool caidaDetectada;
     float probCaida;
     float probNoCaida;
+    int64_t primeraLecturaUs;
 };
 
 extern QueueHandle_t colaResultadosIA;

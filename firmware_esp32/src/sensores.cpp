@@ -1,4 +1,5 @@
 #include "sensores.h"
+#include <esp_timer.h>
 
 #include <Wire.h>
 #include <math.h> // Añadido para la función pow()
@@ -117,6 +118,7 @@ void tareaSensores(void *pvParameters) {
         if (mpuOK) {
             sensors_event_t a, g, temp;
             mpu.getEvent(&a, &g, &temp);
+            datos.lecturaUs = esp_timer_get_time();
 
             datos.acelX = a.acceleration.x - referenciaAcelX;
             datos.acelY = a.acceleration.y - referenciaAcelY;

@@ -1,14 +1,17 @@
-import React, { useState, useEffect } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import mqtt from 'mqtt';
 import './App.css';
+import { leerAlerta, medirLatencia } from './latenciaAlarma.js';
 
 const BROKER_WS = 'ws://192.168.1.41:9001';
 const TOPICO = 'ban/dispositivo_01/alerta';
 
 function App() {
-  const [alertaActiva, setAlertaActiva] = useState(false);
+  const [alarma, setAlarma] = useState(null);
+  const salidaLatencia = useRef(null);
+  const maximoMs = useRef(null);
   const [estadoConexion, setEstadoConexion] = useState('Desconectado');
-  const [ultimosAvisos, setUltimosAvisos] = useState([
+  const [ultimosAvisos] = useState([
     { hora: 'Hoy, 10:42', evento: 'Caída detectada', estado: 'Pendiente', tipo: 'badge-red' },
     { hora: 'Ayer, 18:15', evento: 'Auxilio por botón', estado: 'Atendido', tipo: 'badge-green' }
   ]);
@@ -28,13 +31,15 @@ function App() {
     });
 
     client.on('message', (topic, message) => {
-      const payload = message.toString();
-      console.log(`[ESP32 -> MQTT]:`, payload);
+      const recepcionMonoMs = performance.now();
+      const recepcionUnixMs = Date.now();
+      if (topic !== TOPICO) return;
+      const datos = leerAlerta(message.toString());
+      if (!datos) return;
 
-      // solo activa la alerta si el ESP32 envía 'Caida'
-      if (payload.includes('Caida')) {
-        setAlertaActiva(true);
-      }
+      // Medir solo el mensaje que abre el banner, no los que llegan abierto.
+      const nueva = { datos, recepcionUnixMs, recepcionMonoMs, visibleAlRecibir: document.visibilityState === 'visible' };
+      setAlarma((actual) => actual ?? nueva);
     });
 
     client.on('error', (err) => {
@@ -44,9 +49,29 @@ function App() {
 
     return () => {
       client.removeAllListeners();
-      if (client.connected) client.end();
+      client.end(true);
     };
   }, []);
+
+  useLayoutEffect(() => {
+    const montajeMonoMs = performance.now();
+    if (!alarma?.datos || !salidaLatencia.current) return;
+    if (!alarma.visibleAlRecibir || document.visibilityState !== 'visible') {
+      salidaLatencia.current.textContent = 'Latencia no registrada: la pestaña no estaba visible.';
+      return;
+    }
+    const m = medirLatencia(alarma.datos, alarma.recepcionUnixMs, alarma.recepcionMonoMs, montajeMonoMs);
+    const ms = (valor) => valor === null ? 'no disponible' : `${valor.toFixed(1)} ms`;
+    if (m.totalEstimadoMs !== null) {
+      maximoMs.current = Math.max(maximoMs.current ?? 0, m.totalEstimadoMs);
+    }
+    const aviso = m.mqttMs === null ? ' No hay una marca MQTT válida; comprobá la sincronización de los relojes.' : '';
+    salidaLatencia.current.textContent = `Latencia estimada hasta el banner: ${ms(m.totalEstimadoMs)} · `
+      + `Máxima observada en esta página: ${ms(maximoMs.current)}. `
+      + `Sensor → publicación: ${ms(m.sensorAPublicacionMs)} · MQTT: ${ms(m.mqttMs)} · `
+      + `Recepción → DOM: ${ms(m.webHastaDOMMs)}.${aviso}`;
+    console.info('[Latencia de alarma, ms]', { ...m, maximoObservadoMs: maximoMs.current });
+  }, [alarma]);
 
   return (
     <div className="dashboard-container">
@@ -56,7 +81,7 @@ function App() {
           ● {estadoConexion}
         </span>
         <nav className="nav-links">
-          <button className="btn-nav" onClick={() => setAlertaActiva(true)}>Simular Caída</button>
+          <button className="btn-nav" onClick={() => setAlarma((actual) => actual ?? {})}>Simular Caída</button>
         </nav>
       </header>
 
@@ -66,13 +91,14 @@ function App() {
           <p>Avisos y estado del dispositivo</p>
         </div>
 
-        {alertaActiva && (
+        {alarma && (
           <div className="alert-banner">
             <h2>⚠️ Caída detectada</h2>
             <p>Alerta enviada a Ana</p>
             <p>Pendiente de atención</p>
+            {alarma.datos && <p ref={salidaLatencia} />}
             <div className="alert-actions">
-              <button className="btn-danger" onClick={() => setAlertaActiva(false)}>
+              <button className="btn-danger" onClick={() => setAlarma(null)}>
                 Apagar alarma
               </button>
               <span>Apagar solo después de comprobar que Elena está a salvo.</span>

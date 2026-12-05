@@ -12,11 +12,13 @@ int ix_buffer = 0;
 
 void tareaInferencia(void *pvParameters) {
     Mediciones datos;
+    int64_t primeraLecturaUs = 0;
     
     for (;;) {
         if (xQueueReceive(colaParaIA, &datos, portMAX_DELAY) == pdTRUE) {
             
             if (ix_buffer + 7 <= EI_CLASSIFIER_DSP_INPUT_FRAME_SIZE) {
+                if (ix_buffer == 0) primeraLecturaUs = datos.lecturaUs;
                 buffer_ia[ix_buffer++] = datos.acelX; 
                 buffer_ia[ix_buffer++] = datos.acelY;
                 buffer_ia[ix_buffer++] = datos.acelZ;
@@ -66,6 +68,7 @@ void tareaInferencia(void *pvParameters) {
                         res.caidaDetectada = hayCaida;
                         res.probCaida = p_caida;
                         res.probNoCaida = p_nocaida;
+                        res.primeraLecturaUs = primeraLecturaUs;
                         
                         xQueueSend(colaResultadosIA, &res, 0);
                     }
