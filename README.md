@@ -10,7 +10,7 @@ Cuidapp es un prototipo de monitoreo para adultos mayores desarrollado por el **
 
 ## Arquitectura de software
 
-La **Figura 1 del informe final** resume el recorrido desde los sensores hasta el aviso local y el panel web. Las colas de FreeRTOS separan el camino de inferencia del de telemetría.
+La Figura resume el recorrido desde los sensores hasta el aviso local y el panel web. Las colas de FreeRTOS separan el camino de inferencia del de telemetría.
 
 <p align="center">
   <a href="docs/img/arquitectura-software.png"><img src="docs/img/arquitectura-software.png" width="420" alt="Arquitectura de software: los sensores alimentan las colas de inferencia y telemetría del ESP32. La inferencia controla el buzzer; la tarea de comunicación publica en Mosquitto y Cuidapp recibe los mensajes por WebSocket."></a>
@@ -33,7 +33,6 @@ El prototipo usa un ESP32, un MPU6050, un BMP180 y un buzzer. Los sensores está
 
 ![Esquemático del informe final: MPU6050 en GPIO 21 y 22, BMP180 en GPIO 25 y 26, y buzzer en GPIO 27](docs/img/conexiones-hardware.png)
 
-*Figura 2 del informe final: conexiones del hardware.*
 
 ## Modelo de detección
 
@@ -41,7 +40,6 @@ El equipo registró caídas simuladas y actividades cotidianas, preparó las mue
 
 ![Flujo de preparación y entrenamiento: captura CSV, revisión y recorte, ventanas en Edge Impulse, entrenamiento y exportación del modelo al ESP32](docs/img/flujo-entrenamiento.png)
 
-*Figura 5 del informe final: preparación de muestras, entrenamiento y exportación del modelo.*
 
 ## Puesta en marcha
 
@@ -96,6 +94,3 @@ Abrí la URL que muestra Vite. Desde un celular conectado a la misma red, usá l
 | [`entrenamiento/`](entrenamiento/) | Captura y preparación de muestras. Ver la [guía de preparación del dataset](entrenamiento/LEEME_preparacion_dataset.txt). |
 | [`docs/img/`](docs/img/) | Diagramas originales del informe final y captura del panel. |
 
-## Estado del proyecto
-
-`main` contiene la versión estable del prototipo académico. El modelo de `segundo-entrenamiento` sigue en evaluación antes de integrarse. Los falsos positivos aún requieren ajustes y más ensayos. El prototipo no sustituye un sistema certificado de asistencia o emergencias.
