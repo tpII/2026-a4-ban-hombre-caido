@@ -1,0 +1,39 @@
+# Preparación inicial del dataset Hombre Caído
+
+## 1. Instalar dependencias
+
+```bash
+pip install pandas numpy matplotlib
+```
+
+## 2. Generar gráficos, planilla y recortes en una sola ejecución
+
+Colocá `preparar_dataset.py` junto a `dataset.zip` y ejecutá:
+
+```bash
+python preparar_dataset.py --input dataset.zip
+```
+
+Se crea `salida_procesamiento/` con:
+- `graficos_caida/`: un gráfico por ensayo CAIDA.
+- `revision_eventos.csv`: planilla editable con un pico sugerido y un intervalo inicial.
+- `eventos_caida/`: recortes CSV con el formato de la muestra 38:
+  `timestamp,acc_x,acc_y,acc_z,gyro_x,gyro_y,gyro_z,altura_m`.
+
+El pico sugerido es solamente una referencia automática basada en la mayor magnitud de aceleración. **No confirma por sí solo dónde ocurrió la caída.**
+
+Podés usar `--input dataset` para procesar las capturas de la carpeta en vez del ZIP. Si un ensayo tiene solo presión, el script lo omite de la exportación y avisa. No convierte presión automáticamente.
+
+## 3. Ajustar los intervalos (opcional)
+
+Abrí cada gráfico. En la planilla, corregí `inicio_evento_s` y `fin_evento_s` para que el intervalo incluya el movimiento de caída y el impacto, con algo de contexto antes y después.
+
+No hace falta que el evento esté centrado exactamente en 5 segundos. Cada ensayo se revisa según sus propias señales.
+
+Volvé a ejecutar el mismo comando para regenerar los recortes con los tiempos guardados. No hace falta marcar `revisado` ni pasar `--export-events`.
+
+Para incluir gráficos de los ensayos NO_CAIDA también:
+
+```bash
+python preparar_dataset.py --input dataset.zip --include-no-caida
+```

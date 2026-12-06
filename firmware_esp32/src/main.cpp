@@ -6,6 +6,7 @@
 #include "sensores.h"
 #include "tareas_mqtt.h"
 #include "tarea_buzzer.h"
+#include "tarea_ia.h"
 
 static void crearTareas() {
     // Prioridad mas alta: adquisicion inercial a 50 Hz.
@@ -26,15 +27,16 @@ static void crearTareas() {
         tareaComunicacion, "Comunicacion", 6144, nullptr, 2, nullptr
     );
 
-    BaseType_t resultadoBuzzer = xTaskCreate(
-        tareaBuzzer, "Buzzer", 2048, nullptr, 1, nullptr
-    );
 
+    // TAREA: Inferencia IA (Edge Impulse consume bastante RAM de pila)
+    BaseType_t resultadoIA = xTaskCreate(
+        tareaInferencia, "Edge_AI", 8192, nullptr, 2, nullptr
+    );
     if (resultadoMPU != pdPASS ||
         resultadoBMP != pdPASS ||
         resultadoPublicacion != pdPASS ||
         resultadoComunicacion != pdPASS ||
-        resultadoBuzzer != pdPASS) {
+        resultadoIA != pdPASS) {
         Serial.println("Error creando alguna tarea FreeRTOS.");
     }
 }
@@ -60,7 +62,7 @@ void setup() {
     }
 
     Serial.println("Frecuencias configuradas: MPU6050 50 Hz / BMP180 10 Hz.");
-    Serial.println("Salida USB: DATA,millis,acc_x,acc_y,acc_z,gyro_x,gyro_y,gyro_z,presion_pa");
+    Serial.println("Formato de captura USB: DATA_ALTURA,millis,acc_x,acc_y,acc_z,gyro_x,gyro_y,gyro_z,altura_relativa_m");
 
     crearTareas();
 }
